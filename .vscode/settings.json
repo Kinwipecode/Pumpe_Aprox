@@ -1,0 +1,43 @@
+{
+    "chat.tools.terminal.autoApprove": {
+        "Start-Process": true,
+        "Test-Path": true,
+        "New-Object": true,
+        "/^python -c \"import openpyxl; wb = openpyxl\\.load_workbook\\('Pumpenauslegung-projektmässig_neu\\.xlsm'\\); ws = wb\\['Vorlage'\\]; print\\('Zeilen:', ws\\.max_row, 'Spalten:', ws\\.max_column\\); print\\('\\\\\\\\nErste 10 Zeilen:'\\); for row in ws\\.iter_rows\\(min_row=1, max_row=10, values_only=True\\): print\\(row\\)\"$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^python \"g:\\\\Pumpen Aproxi\\\\analyze_excel\\.py\"$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^powershell -Command \"Move-Item 'g:\\\\Pumpen Aproxi\\\\index_new\\.html' 'g:\\\\Pumpen Aproxi\\\\index\\.html' -Force\"$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^powershell -Command \"\\(Get-Content 'g:\\\\Pumpen Aproxi\\\\index\\.html' \\| Measure-Object -Line\\)\\.Lines\"$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^powershell -Command \"Get-Content 'g:\\\\Pumpen Aproxi\\\\index\\.html' \\| Select-Object -Last 10\"$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^python -c \"import pandas as pd; df = pd\\.read_excel\\('Pumpenauslegung-projektmässig_neu\\.xlsm', sheet_name='Daten'\\); print\\(df\\.to_json\\(orient='records', force_ascii=False\\)\\)\"$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^python extract_data\\.py$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^python -c \"import json; data = json\\.load\\(open\\('valves\\.json', 'r', encoding='utf-8'\\)\\); print\\(f'Total entries: \\{len\\(data\\)\\}'\\); print\\(json\\.dumps\\(data, ensure_ascii=False, indent=2\\)\\[:5000\\]\\)\"$/": {
+            "approve": true,
+            "matchCommandLine": true
+        },
+        "/^python -c \"import json; data = json\\.load\\(open\\('valves\\.json', 'r', encoding='utf-8'\\)\\); open\\('embedded_valves\\.json', 'w', encoding='utf-8'\\)\\.write\\(json\\.dumps\\(data, ensure_ascii=False\\)\\)\"$/": {
+            "approve": true,
+            "matchCommandLine": true
+        }
+    }
+}

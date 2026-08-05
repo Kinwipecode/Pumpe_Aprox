@@ -8973,8 +8973,19 @@ function loadSchemaPdfFile(file) {
             const archive = loadArchive();
             const sourcePumps = archive[projectName] || [];
             const pumps = [];
+            const currentGroup = (document.getElementById('input-gruppe')?.value || '').trim();
+            const currentMedia = {};
+            for (const kind of ['diagram', 'schema']) {
+                const dataUrl = kind === 'diagram' ? captureCurrentDiagram() : captureCurrentSchema();
+                if (!dataUrl) continue;
+                const extension = projectDataUrlExtension(dataUrl);
+                const relativePath = `Medien/${storageSafeSegment(currentGroup)}/aktuell-${kind}.${extension}`;
+                await writeProjectFile(folder, relativePath, dataUrlToBlob(dataUrl));
+                currentMedia[kind] = { path: relativePath, mediaType: extension === 'pdf' ? 'application/pdf' : 'image/png' };
+            }
             for (const source of sourcePumps) {
                 const pump = JSON.parse(JSON.stringify(source));
+                const groupFolder = storageSafeSegment(source.gruppe);
                 for (const kind of ['diagram', 'schema']) {
                     const dataUrl = await resolveMediaValue(source[kind]);
                     if (!dataUrl) {
@@ -8982,7 +8993,7 @@ function loadSchemaPdfFile(file) {
                         continue;
                     }
                     const extension = projectDataUrlExtension(dataUrl);
-                    const relativePath = `medien/${storageSafeSegment(source.id)}-${kind}.${extension}`;
+                    const relativePath = `Medien/${groupFolder}/${storageSafeSegment(source.id)}-${kind}.${extension}`;
                     await writeProjectFile(folder, relativePath, dataUrlToBlob(dataUrl));
                     pump[kind] = { path: relativePath, mediaType: extension === 'pdf' ? 'application/pdf' : 'image/png' };
                 }
@@ -8995,12 +9006,13 @@ function loadSchemaPdfFile(file) {
                 const dataUrl = await resolveMediaValue(schemaGesamt.data);
                 if (dataUrl) {
                     const extension = projectDataUrlExtension(dataUrl);
-                    const relativePath = `medien/schema-gesamt.${extension}`;
+                    const groupName = (document.getElementById('input-gruppe')?.value || '').trim();
+                    const relativePath = `Medien/${storageSafeSegment(groupName)}/schema-gesamt.${extension}`;
                     await writeProjectFile(folder, relativePath, dataUrlToBlob(dataUrl));
                     schemaGesamt.data = { path: relativePath, mediaType: extension === 'pdf' ? 'application/pdf' : 'image/png' };
                 }
             }
-            return { formatVersion: 1, projectName, savedAt: new Date().toISOString(), pumps, schemaGesamt };
+            return { formatVersion: 1, projectName, savedAt: new Date().toISOString(), currentMedia, pumps, schemaGesamt };
         }
 
         async function resolveFolderMedia(folder, value) {
@@ -9049,6 +9061,26 @@ function loadSchemaPdfFile(file) {
                 showToast('Bitte zuerst einen Projektnamen eingeben.', 'warning');
                 return;
             }
+            const archive = loadArchive();
+            const projectPumps = archive[projectName] || [];
+            const currentGroupInput = document.getElementById('input-gruppe');
+            if (currentGroupInput && !currentGroupInput.value.trim()) {
+                const groupName = prompt('Bitte geben Sie zuerst eine Gruppenbezeichnung ein:', 'Gruppe 1');
+                if (!groupName || !groupName.trim()) {
+                    showToast('Speichern abgebrochen: Eine Gruppenbezeichnung ist erforderlich.', 'warning');
+                    return;
+                }
+                currentGroupInput.value = groupName.trim();
+            }
+            for (const pump of projectPumps) {
+                if (pump.gruppe && pump.gruppe.trim()) continue;
+                const groupName = prompt(`Gruppenbezeichnung für "${pump.id || 'Pumpe'}":`, currentGroupInput?.value.trim() || 'Gruppe 1');
+                if (!groupName || !groupName.trim()) {
+                    showToast('Speichern abgebrochen: Jede Pumpe benötigt eine Gruppenbezeichnung.', 'warning');
+                    return;
+                }
+                pump.gruppe = groupName.trim();
+            }
             try {
                 const documentData = await buildFolderProjectDocument(projectName, projectFolderHandle);
                 await writeProjectFile(projectFolderHandle, 'pumpflow.project.json', JSON.stringify(documentData, null, 2), 'application/json');
@@ -9084,6 +9116,14 @@ function loadSchemaPdfFile(file) {
                 setActiveProject(projectName);
                 renderArchive();
                 updateProjectFolderStatus();
+                if (documentData.currentMedia?.diagram) {
+                    const diagram = await resolveFolderMedia(handle, documentData.currentMedia.diagram);
+                    if (diagram) displayUploadedImage(diagram);
+                }
+                if (documentData.currentMedia?.schema) {
+                    const schema = await resolveFolderMedia(handle, documentData.currentMedia.schema);
+                    if (schema) displayUploadedSchemaImage(schema);
+                }
                 showToast(`Projekt "${projectName}" wurde geöffnet.`, 'success');
             } catch (error) {
                 if (error.name !== 'AbortError') showToast('Projektordner konnte nicht geöffnet werden.', 'error');
