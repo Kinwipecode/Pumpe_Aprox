@@ -1,0 +1,10 @@
+__pycache__/
+*.zip
+Backup_manuell_*
+dist/
+build/
+*.xlsm
+memories/
+Datenbank/
+*.spec
+*.lnk
