@@ -9005,8 +9005,7 @@ function loadSchemaPdfFile(file) {
                 const dataUrl = await resolveMediaValue(schemaGesamt.data);
                 if (dataUrl) {
                     const extension = projectDataUrlExtension(dataUrl);
-                    const groupName = (document.getElementById('input-gruppe')?.value || '').trim();
-                    const relativePath = `Medien/${storageSafeSegment(groupName)}/schema-gesamt.${extension}`;
+                    const relativePath = `PS/schema-gesamt.${extension}`;
                     await writeProjectFile(folder, relativePath, dataUrlToBlob(dataUrl));
                     schemaGesamt.data = { path: relativePath, mediaType: extension === 'pdf' ? 'application/pdf' : 'image/png' };
                 }
@@ -9054,12 +9053,22 @@ function loadSchemaPdfFile(file) {
         async function saveProjectToFolder() {
             if (!projectFolderHandle) await assignProjectFolder();
             if (!projectFolderHandle) return;
-            if (!(await verifyProjectFolderPermission(projectFolderHandle, true))) return;
             const projectName = (document.getElementById('input-projekt')?.value || projectFolderName).trim();
             if (!projectName) {
                 showToast('Bitte zuerst einen Projektnamen eingeben.', 'warning');
                 return;
             }
+            if (!(await verifyProjectFolderPermission(projectFolderHandle, true))) return;
+
+            // Der zugewiesene Ordner ist der Stammordner. Existiert dort bereits
+            // eine Projektdatei, wird er als Projektordner weiterverwendet.
+            try {
+                await projectFolderHandle.getFileHandle('pumpflow.project.json');
+            } catch (error) {
+                projectFolderHandle = await projectFolderHandle.getDirectoryHandle(storageSafeSegment(projectName), { create: true });
+            }
+            projectFolderName = projectName;
+            await verifyProjectFolderPermission(projectFolderHandle, true);
             const archive = loadArchive();
             const projectPumps = archive[projectName] || [];
             const currentGroupInput = document.getElementById('input-gruppe');
@@ -9093,13 +9102,39 @@ function loadSchemaPdfFile(file) {
             }
         }
 
+        async function resolveSelectedProjectFolder(handle) {
+            try {
+                await handle.getFileHandle('pumpflow.project.json');
+                return handle;
+            } catch (error) {
+                const candidates = [];
+                for await (const [name, entry] of handle.entries()) {
+                    if (entry.kind !== 'directory') continue;
+                    try {
+                        await entry.getFileHandle('pumpflow.project.json');
+                        candidates.push({ name, handle: entry });
+                    } catch (childError) {
+                        // Kein PumpFlow-Projektordner.
+                    }
+                }
+                if (candidates.length === 1) return candidates[0].handle;
+                if (candidates.length > 1) {
+                    const choice = prompt('Mehrere Projekte gefunden. Bitte Projektordnernamen eingeben:\n\n' + candidates.map(item => item.name).join('\n'));
+                    const selected = candidates.find(item => item.name === choice);
+                    if (selected) return selected.handle;
+                }
+                throw new Error('Keine pumpflow.project.json gefunden.');
+            }
+        }
+
         async function openProjectFromFolder() {
             if (!isFolderApiAvailable()) {
                 showToast('Dieser Browser unterstützt keine direkte Projektordner-Auswahl. Bitte den JSON-Import verwenden.', 'warning');
                 return;
             }
             try {
-                const handle = await window.showDirectoryPicker({ mode: 'read' });
+                const selectedHandle = await window.showDirectoryPicker({ mode: 'read' });
+                const handle = await resolveSelectedProjectFolder(selectedHandle);
                 const file = await readProjectFile(handle, 'pumpflow.project.json');
                 const documentData = JSON.parse(await file.text());
                 const projectName = documentData.projectName || handle.name;
