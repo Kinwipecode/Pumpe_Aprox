@@ -5366,10 +5366,9 @@
         let projektDirty = false;
 
         function syncProjektFromHeader() {
-            if (!projektDirty) {
-                document.getElementById('input-projekt').value =
-                    document.getElementById('header-projekt').value;
-            }
+            document.getElementById('input-projekt').value =
+                document.getElementById('header-projekt').value;
+            projektDirty = false;
         }
 
         // Sobald der Nutzer Projektbezeichnung direkt bearbeitet → unabhängig
@@ -9778,7 +9777,7 @@ function loadSchemaPdfFile(file) {
             document.getElementById('input-projekt').scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
 
-        function deleteProjectFromArchive(projekt) {
+        async function deleteProjectFromArchive(projekt) {
             const archive = loadArchive();
             const pumps = archive[projekt] || [];
 
@@ -9792,12 +9791,32 @@ function loadSchemaPdfFile(file) {
                 if (typeof removeProjectSchema === 'function') {
                     removeProjectSchema(projekt);
                 }
-                if (getActiveProject() && getActiveProject().toLowerCase() === projekt.toLowerCase()) {
+                const wasActiveProject = getActiveProject() && getActiveProject().toLowerCase() === projekt.toLowerCase();
+                saveArchive(archive);
+                if (wasActiveProject) {
                     setActiveProject('');
                 } else {
-                    saveArchive(archive);
                     renderArchive();
                     loadSchemaGesamtForProject(getActiveProject());
+                }
+
+                // Im manuellen Ordnerworkflow auch die Projektdatei entfernen,
+                // damit sie beim nächsten Browserstart nicht wieder geladen wird.
+                if (projectFolderMode && projectFolderHandle && projectFolderName.toLowerCase() === projekt.toLowerCase()) {
+                    try {
+                        await projectFolderHandle.removeEntry('pumpflow.project.json');
+                    } catch (error) {
+                        console.warn('Projektdatei konnte nicht aus dem Ordner entfernt werden:', error);
+                    }
+                    projectFolderMode = false;
+                    projectFolderHandle = null;
+                    projectFolderName = '';
+                    projectArchiveCache = null;
+                    projectSchemasCache = null;
+                    localStorage.removeItem('pumpflow_assigned_project_folder');
+                    localStorage.removeItem(ARCHIVE_KEY);
+                    localStorage.removeItem(PROJECT_SCHEMAS_KEY);
+                    updateProjectFolderStatus();
                 }
                 showToast(`Projekt "${projekt}" wurde gelöscht.`, 'info');
             }
